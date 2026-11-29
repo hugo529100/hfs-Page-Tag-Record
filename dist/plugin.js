@@ -5,7 +5,7 @@
 // where it left off next time.  Records are stored in one JSON file per
 // account, with separate native and List-cache sections.
 
-exports.version = 2.4
+exports.version = 2.5
 exports.description = "Remembers one page per folder for each account, so you can continue where you left off."
 exports.apiRequired = 12.3
 exports.repo = "hugo529100/hfs-Page-Tag-Record"
@@ -36,6 +36,10 @@ exports.config = {
     },
 }
 exports.changelog = [
+    {
+        "version": 2.5,
+        "message": "Performance: pager-button titles are only written when the text actually changes. The sync routine is triggered by a body-wide MutationObserver, and assigning an identical title still emits a MutationRecord, so unconditional writes produced a high-frequency mutation loop (measured ~260 title writes per second while a file viewer was open) that could starve other plugins' DOM work.",
+    },
     {
         "version": 2.4,
         "message": "Page 0 (the folder's first page) is never recorded or displayed; existing page-0 records are dropped on load.",

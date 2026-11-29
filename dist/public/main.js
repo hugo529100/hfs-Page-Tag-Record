@@ -292,7 +292,7 @@
         const button = document.createElement('button')
         button.type = 'button'
         button.dataset.ptPage = String(index)
-        button.setAttribute(INJECTED_ATTR, '1')
+        if (!button.hasAttribute(INJECTED_ATTR)) button.setAttribute(INJECTED_ATTR, '1')
         button.className = REC_CLASS
         button.textContent = formatPageLabel(index, pageSize, shrink)
         button.addEventListener('click', ev => {
@@ -318,23 +318,31 @@
         if (!box)
             return
         const recorded = new Set((records || []).map(record => targetIndex(box, record)))
+        // 只在文字真的不同時才寫 title。
+        // 這個函式由 body 的 MutationObserver 觸發，而「寫入相同值」本身也會產生
+        // MutationRecord；無條件寫入等於每次 DOM 變動都製造一整排新變動，
+        // 會跟其他外掛的 observer 形成高頻迴圈（實測約 260 次/秒）。
+        const setTitle = (el, text) => {
+            if (el && el.title !== text)
+                el.title = text
+        }
         for (const button of box.middle.querySelectorAll('button')) {
             const index = buttonIndex(box, button)
             if (index === null) continue
             const range = rangeText(box, index)
-            button.title = recorded.has(index)
+            setTitle(button, recorded.has(index)
                 ? 'Recorded range ' + range + '. Click to open.'
-                : 'Right-click or long-press to record range ' + range + '.'
+                : 'Right-click or long-press to record range ' + range + '.')
         }
         if (box.pages > 0) {
             const first = box.pager.firstElementChild
             const last = box.pager.lastElementChild
             if (first && first.tagName === 'BUTTON')
-                first.title = 'First page. Page 0 is not recorded.'
+                setTitle(first, 'First page. Page 0 is not recorded.')
             if (last && last.tagName === 'BUTTON')
-                last.title = recorded.has(box.pages - 1)
+                setTitle(last, recorded.has(box.pages - 1)
                     ? 'Recorded range ' + rangeText(box, box.pages - 1) + '. Click to open.'
-                    : 'Last page. Right-click or long-press to record range ' + rangeText(box, box.pages - 1) + '.'
+                    : 'Last page. Right-click or long-press to record range ' + rangeText(box, box.pages - 1) + '.')
         }
     }
 
