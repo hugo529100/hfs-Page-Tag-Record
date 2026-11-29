@@ -1,0 +1,69 @@
+/* Page Tag Record - recorded range marker.
+ *
+ * border top/left/right : var(--text)
+ * text                  : var(--bg)   (inverse of the highlighted fill)
+ * background            : var(--text) (the highlight)
+ * The bottom edge is open, matching HFS's own paging buttons.
+ *
+ * The fill slowly breathes with an opacity pulse.  The base fill stays exactly
+ * var(--text); this is a gradual pulse, not a hard blink, and it has no shadow.
+ */
+
+#paging-middle > button,
+#lc-paging-middle > button {
+    -webkit-touch-callout: none;
+    user-select: none;
+    -webkit-user-select: none;
+    touch-action: manipulation;
+}
+
+#paging-middle > button.pt-recorded,
+#lc-paging-middle > button.pt-recorded,
+#paging-middle > button[data-pt-injected],
+#lc-paging-middle > button[data-pt-injected] {
+    background: var(--text);
+    background-color: var(--text);
+    color: var(--bg) !important;
+    text-shadow: none !important;
+    border-top: 1px solid var(--text) !important;
+    border-left: 1px solid var(--text) !important;
+    border-right: 1px solid var(--text) !important;
+    border-bottom: 0 !important;
+    border-radius: .4em .4em 0 0 !important;
+    box-sizing: border-box;
+    box-shadow: none !important;
+    animation: ptPageBreath 1.6s ease-in-out infinite !important;
+    position: relative;
+    z-index: 2;
+    cursor: pointer;
+    white-space: nowrap;
+}
+
+#paging-middle > button.pt-recorded:hover,
+#paging-middle > button.pt-recorded:focus,
+#paging-middle > button.pt-recorded:focus-visible,
+#lc-paging-middle > button.pt-recorded:hover,
+#lc-paging-middle > button.pt-recorded:focus,
+#lc-paging-middle > button.pt-recorded:focus-visible,
+#paging-middle > button[data-pt-injected]:hover,
+#paging-middle > button[data-pt-injected]:focus,
+#paging-middle > button[data-pt-injected]:focus-visible,
+#lc-paging-middle > button[data-pt-injected]:hover,
+#lc-paging-middle > button[data-pt-injected]:focus,
+#lc-paging-middle > button[data-pt-injected]:focus-visible {
+    background: var(--text);
+    background-color: var(--text);
+    color: var(--bg) !important;
+    text-shadow: none !important;
+    outline: none !important;
+    box-shadow: none !important;
+}
+
+@keyframes ptPageBreath {
+    0%, 100% {
+        opacity: .45;
+    }
+    50% {
+        opacity: 1;
+    }
+}
