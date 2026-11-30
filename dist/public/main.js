@@ -13,11 +13,9 @@
         || typeof HFS.customRestCall !== 'function') return
     if (location.pathname.includes('/~/admin/')) return
 
-    const KIND_NATIVE = 'native'
-    const KIND_LISTCACHE = 'listcache'
     const REC_CLASS = 'pt-recorded'
     const INJECTED_ATTR = 'data-pt-injected'
-    const PAGE_SELECTOR = '#paging-middle > button, #lc-paging-middle > button'
+    const PAGE_SELECTOR = '#paging-middle > button'
     const SYNC_DELAY = 40
     const RETRY_MS = 60
     const RETRY_LIMIT = 3000
@@ -125,35 +123,18 @@
     }
 
     function listIsFiltered() {
-        try {
-            return Boolean(HFS.state.filteredList)
-                || document.body.classList.contains('lc-filtering')
-        }
+        try { return Boolean(HFS.state.filteredList) }
         catch { return false }
     }
 
     function pagerBox() {
-        const lc = document.getElementById('lc-paging')
-        if (lc && isShown(lc)) {
-            const middle = lc.querySelector('#lc-paging-middle')
-            if (middle)
-                return { kind: KIND_LISTCACHE, pager: lc, middle, pages: Number(lc.dataset.pages) || 0 }
-        }
         const native = document.getElementById('paging')
-        if (native && isShown(native)) {
-            const middle = native.querySelector('#paging-middle')
-            if (middle) {
-                const pageSize = nativePageSize()
-                const total = (HFS.state.list || []).length
-                return {
-                    kind: KIND_NATIVE,
-                    pager: native,
-                    middle,
-                    pages: Math.max(0, Math.ceil(total / pageSize)),
-                }
-            }
-        }
-        return null
+        if (!native || !isShown(native)) return null
+        const middle = native.querySelector('#paging-middle')
+        if (!middle) return null
+        const pageSize = nativePageSize()
+        const total = (HFS.state.list || []).length
+        return { pager: native, middle, pages: Math.max(0, Math.ceil(total / pageSize)) }
     }
 
     function nativePageSize() {
@@ -161,51 +142,22 @@
         return n > 0 ? n : 100
     }
 
-    // The record is shared by both pagers and stores the page index.  The two
-    // pagers address the same folder pages, so the same index is used.
-    function targetIndex(_box, record) {
+    function targetIndex(record) {
         return Math.max(0, record.page - 1)
     }
 
-    function inferListCachePageSize(middle) {
-        for (const button of middle.querySelectorAll('button[data-page]')) {
-            const index = Number(button.dataset.page)
-            const offset = parsePageLabel(button.textContent)
-            if (index > 0 && offset !== null && offset > 0) {
-                const size = Math.round(offset / index)
-                if (size > 0) return size
-            }
-        }
-        return 0
-    }
-
-    function pageSizeFor(box, record) {
-        if (box.kind === KIND_NATIVE) return nativePageSize()
-        return inferListCachePageSize(box.middle)
-            || (record && record.pageSize)
-            || 100
-    }
-
-    function totalItems(box) {
-        if (box.kind === KIND_NATIVE)
-            return (HFS.state.list || []).length
-        const stats = document.getElementById('lc-stats')
-        const match = stats && /(\d[\d,]*)\s*items?/i.exec(stats.textContent || '')
-        return match ? Number(match[1].replace(/,/g, '')) : 0
-    }
-
-    function rangeFor(box, index) {
-        const pageSize = pageSizeFor(box)
+    function rangeFor(index) {
+        const pageSize = nativePageSize()
         const start = index * pageSize
-        const total = totalItems(box)
+        const total = (HFS.state.list || []).length
         let end = start + pageSize - 1
         if (total > 0)
             end = Math.min(end, total - 1)
         return { start, end: Math.max(start, end) }
     }
 
-    function rangeText(box, index) {
-        const range = rangeFor(box, index)
+    function rangeText(index) {
+        const range = rangeFor(index)
         return range.start === range.end ? String(range.start) : range.start + '–' + range.end
     }
 
@@ -229,10 +181,6 @@
         if (!button || button.tagName !== 'BUTTON') return null
         if (button.dataset.ptPage !== undefined)
             return Number(button.dataset.ptPage)
-        if (box.kind === KIND_LISTCACHE) {
-            const n = Number(button.dataset.page)
-            return Number.isFinite(n) ? n : null
-        }
         if (!box.middle.contains(button)) return null
         const offset = parsePageLabel(button.textContent)
         if (offset === null) return null
@@ -257,10 +205,6 @@
     }
 
     function currentIndex(box) {
-        if (box.kind === KIND_LISTCACHE) {
-            const page = Number(box.pager.dataset.current)
-            if (Number.isFinite(page) && page >= 1) return page - 1
-        }
         const toggled = box.middle.querySelector('button.toggled')
         if (toggled) {
             const index = buttonIndex(box, toggled)
@@ -286,8 +230,8 @@
         cleanRecorded(null)
     }
 
-    function injectPageButton(box, index, record) {
-        const pageSize = pageSizeFor(box, record)
+    function injectPageButton(box, index) {
+        const pageSize = nativePageSize()
         const shrink = box.pages > 20
         const button = document.createElement('button')
         button.type = 'button'
@@ -298,7 +242,7 @@
         button.addEventListener('click', ev => {
             ev.preventDefault()
             ev.stopPropagation()
-            navigateTo(box.kind, index)
+            navigateTo(index)
         })
 
         let before = null
@@ -317,7 +261,7 @@
     function decorateTitles(box, records) {
         if (!box)
             return
-        const recorded = new Set((records || []).map(record => targetIndex(box, record)))
+        const recorded = new Set((records || []).map(record => targetIndex(record)))
         // 只在文字真的不同時才寫 title。
         // 這個函式由 body 的 MutationObserver 觸發，而「寫入相同值」本身也會產生
         // MutationRecord；無條件寫入等於每次 DOM 變動都製造一整排新變動，
@@ -329,7 +273,7 @@
         for (const button of box.middle.querySelectorAll('button')) {
             const index = buttonIndex(box, button)
             if (index === null) continue
-            const range = rangeText(box, index)
+            const range = rangeText(index)
             setTitle(button, recorded.has(index)
                 ? 'Recorded range ' + range + '. Click to open.'
                 : 'Right-click or long-press to record range ' + range + '.')
@@ -341,8 +285,8 @@
                 setTitle(first, 'First page. Page 0 is not recorded.')
             if (last && last.tagName === 'BUTTON')
                 setTitle(last, recorded.has(box.pages - 1)
-                    ? 'Recorded range ' + rangeText(box, box.pages - 1) + '. Click to open.'
-                    : 'Last page. Right-click or long-press to record range ' + rangeText(box, box.pages - 1) + '.')
+                    ? 'Recorded range ' + rangeText(box.pages - 1) + '. Click to open.'
+                    : 'Last page. Right-click or long-press to record range ' + rangeText(box.pages - 1) + '.')
         }
     }
 
@@ -354,11 +298,11 @@
         const keep = new Set()
         const placed = []
         for (const record of records) {
-            const target = targetIndex(box, record)
+            const target = targetIndex(record)
             if (target < 0 || (box.pages > 0 && target >= box.pages))
                 continue
             let button = findPageButton(box, target)
-            if (!button) button = injectPageButton(box, target, record)
+            if (!button) button = injectPageButton(box, target)
             if (!button) continue
             keep.add(button)
             placed.push({ button, record })
@@ -480,14 +424,14 @@
         return currentIndex(box)
     }
 
-    function recordPage(box, index) {
+    function recordPage(index) {
         if (index <= 0) return
         const user = currentUsername()
         const path = normalizePath(currentPath())
         const sort = currentSort()
         const key = recordKey(path, user, sort)
         const previous = (state.records.get(key) || []).slice()
-        const pageSize = pageSizeFor(box, previous[0])
+        const pageSize = nativePageSize()
         const page = index + 1
         const offset = index * pageSize
         const record = { sort, page, offset, pageSize, at: Date.now() }
@@ -520,7 +464,7 @@
             state.records.set(key, saved)
             scheduleSync()
             const savedPage = saved.find(item => item.page === page) || record
-            toast('Recorded range ' + rangeText(box, targetIndex(box, savedPage)) + '.', 'success')
+            toast('Recorded range ' + rangeText(targetIndex(savedPage)) + '.', 'success')
         }, () => {
             if ((state.seq.get(key) || 0) !== seq) return
             state.records.set(key, previous)
@@ -529,13 +473,13 @@
         })
     }
 
-    function clearPage(box, record) {
+    function clearPage(record) {
         const user = currentUsername()
         const path = normalizePath(currentPath())
         const sort = currentSort()
         const key = recordKey(path, user, sort)
         const previous = (state.records.get(key) || []).slice()
-        const range = rangeText(box, targetIndex(box, record))
+        const range = rangeText(targetIndex(record))
         const next = previous.filter(item => item.page !== record.page)
         const seq = (state.seq.get(key) || 0) + 1
 
@@ -564,7 +508,7 @@
         })
     }
 
-    function togglePage(box, index) {
+    function togglePage(index) {
         const user = currentUsername()
         if (!allowed(user)) {
             toast('Sign in to record a page.', 'warning')
@@ -582,17 +526,17 @@
         const sort = currentSort()
         const key = recordKey(path, user, sort)
         const records = state.records.get(key) || []
-        const current = records.find(record => targetIndex(box, record) === index) || null
+        const current = records.find(record => targetIndex(record) === index) || null
         if (current) {
-            clearPage(box, current)
+            clearPage(current)
             return
         }
-        recordPage(box, index)
+        recordPage(index)
     }
 
-    function navigateTo(kind, index) {
+    function navigateTo(index) {
         const box = pagerBox()
-        if (!box || box.kind !== kind) return
+        if (!box) return
         if (index === currentIndex(box)) return
         if (index === 0) {
             const first = box.pager.firstElementChild
@@ -619,7 +563,7 @@
         const started = Date.now()
         const retry = () => {
             const current = pagerBox()
-            if (!current || current.kind !== kind) return
+            if (!current) return
             const button = findRealPageButton(current, index)
             if (button) {
                 button.click()
@@ -656,7 +600,7 @@
             toast('Clear the filter before recording a page.', 'warning')
             return
         }
-        togglePage(box, index)
+        togglePage(index)
     }
 
     function cancelTouch() {
@@ -675,7 +619,6 @@
         touch = {
             x: ev.clientX,
             y: ev.clientY,
-            box,
             index,
             fired: false,
             timer: 0,
@@ -687,7 +630,7 @@
             suppressClickUntil = Date.now() + TOUCH_SUPPRESS_MS
             try { navigator.vibrate?.(15) }
             catch { /* ignore */ }
-            togglePage(touch.box, touch.index)
+            togglePage(touch.index)
         }, LONG_PRESS_MS)
     }
 

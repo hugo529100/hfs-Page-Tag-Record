@@ -3,9 +3,9 @@
 // Page Tag Record
 // Remembers one page per folder for each account, so the account can continue
 // where it left off next time.  Records are stored in one JSON file per
-// account, with separate native and List-cache sections.
+// account.
 
-exports.version = 2.5
+exports.version = 2.6
 exports.description = "Remembers one page per folder for each account, so you can continue where you left off."
 exports.apiRequired = 12.3
 exports.repo = "hugo529100/hfs-Page-Tag-Record"
@@ -37,6 +37,10 @@ exports.config = {
 }
 exports.changelog = [
     {
+        "version": 2.6,
+        "message": "Removed List-cache pager support: only the native HFS pager is read or written, and legacy listcache sections are no longer merged.",
+    },
+    {
         "version": 2.5,
         "message": "Performance: pager-button titles are only written when the text actually changes. The sync routine is triggered by a body-wide MutationObserver, and assigning an identical title still emits a MutationRecord, so unconditional writes produced a high-frequency mutation loop (measured ~260 title writes per second while a file viewer was open) that could starve other plugins' DOM work.",
     },
@@ -54,7 +58,7 @@ exports.changelog = [
     },
     {
         "version": 2.1,
-        "message": "One record per folder shared by the stock pager and List-cache; legacy native/listcache sections are merged on read.",
+        "message": "One record per folder; legacy native sections are merged on read.",
     },
     {
         "version": 2.0,
@@ -62,9 +66,6 @@ exports.changelog = [
     },
 ]
 
-const KIND_NATIVE = 'native'
-const KIND_LISTCACHE = 'listcache'
-const KINDS = [KIND_NATIVE, KIND_LISTCACHE]
 const MAX_PATHS = 5000
 const MAX_PAGE = 1_000_000
 const MIN_RECORD_PAGE = 2 // page 0 is the folder's first page; it is never recorded
@@ -146,10 +147,10 @@ exports.init = async api => {
             return state
         const merged = new Map() // path -> Map(sort|page -> record)
         merge(raw.pages)
-        // v2 stored two sections; v3 stored one record per folder; v4 stored
-        // one array per folder.  All are folded into v5 records carrying a sort.
-        for (const kind of KINDS)
-            merge(raw[kind])
+        // v2 stored a native section; v3 stored one record per folder; v4
+        // stored one array per folder.  All are folded into v5 records that
+        // carry a sort.
+        merge(raw.native)
         for (const [path, byRecord] of merged)
             state.pages[path] = Array.from(byRecord.values())
                 .sort((a, b) => a.sort.localeCompare(b.sort) || a.page - b.page)
